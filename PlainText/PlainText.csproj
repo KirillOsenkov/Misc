@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>PlainText.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- The output is a single PlainText.exe: the debug symbols are embedded and no PlainText.exe.config is written. -->
+    <DebugType>embedded</DebugType>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- System.Net.Http is in the implicit usings but is not referenced by a net472 project. -->
+    <Using Remove="System.Net.Http" />
+
+    <!-- The tray icon is loaded from this resource at the size for the current DPI. -->
+    <EmbeddedResource Include="PlainText.ico" LogicalName="PlainText.ico" />
+
+    <!-- tools\MakeIcon.cs is a file-based app that writes PlainText.ico. The command line is in its first comment. -->
+    <Compile Remove="tools\**" />
+  </ItemGroup>
+
+</Project>
