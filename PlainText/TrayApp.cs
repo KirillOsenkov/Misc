@@ -4,14 +4,18 @@ namespace PlainText;
 
 /// <summary>
 /// The notification area icon and its menu.
-/// A left click on the icon converts the clipboard to plain text.
+/// A left click on the icon converts the clipboard to plain text; the next click converts it to Markdown.
 /// </summary>
 internal sealed class TrayApp : IDisposable
 {
-    private const string Tooltip = "PlainText: click to convert the clipboard to plain text";
+    // NotifyIcon.Text is limited to 63 characters.
+    private const string Tooltip = "PlainText: click for plain text, click again for Markdown";
+
+    private readonly ClipboardConverter converter = new();
 
     private readonly Icon idleIcon;
-    private readonly Icon convertedIcon;
+    private readonly Icon plainTextIcon;
+    private readonly Icon markdownIcon;
     private readonly Icon nothingToConvertIcon;
 
     private readonly System.Windows.Forms.Timer iconResetTimer = new() { Interval = 900 };
@@ -21,10 +25,13 @@ internal sealed class TrayApp : IDisposable
     public TrayApp()
     {
         idleIcon = TrayIcon.Load();
-        convertedIcon = TrayIcon.WithBadge(idleIcon, Badge.Converted);
+        plainTextIcon = TrayIcon.WithBadge(idleIcon, Badge.PlainText);
+        markdownIcon = TrayIcon.WithBadge(idleIcon, Badge.Markdown);
         nothingToConvertIcon = TrayIcon.WithBadge(idleIcon, Badge.NothingToConvert);
 
-        menu.Add("Convert clipboard to plain text", ConvertClipboard, isDefault: true);
+        menu.Add("Convert clipboard to plain text", () => Run(converter.ConvertToPlainText), isDefault: true);
+        menu.Add("Convert clipboard to Markdown", () => Run(converter.ConvertToMarkdown));
+        menu.AddSeparator();
         menu.Add("Run at startup", () => Startup.SetEnabled(!Startup.IsEnabled), isChecked: () => Startup.IsEnabled);
         menu.AddSeparator();
         menu.Add("Exit", Application.Exit);
@@ -40,7 +47,7 @@ internal sealed class TrayApp : IDisposable
         {
             if (e.Button == MouseButtons.Left)
             {
-                ConvertClipboard();
+                Run(converter.Convert);
             }
             else if (e.Button == MouseButtons.Right)
             {
@@ -55,22 +62,27 @@ internal sealed class TrayApp : IDisposable
         };
     }
 
-    private void ConvertClipboard()
+    private void Run(Func<ConversionResult> conversion)
     {
-        bool converted;
+        ConversionResult result;
         try
         {
-            converted = ClipboardConverter.ConvertToPlainText();
+            result = conversion();
         }
         catch (ExternalException)
         {
             // The clipboard was held open by another program for longer than the retry period.
-            converted = false;
+            result = ConversionResult.Nothing;
         }
 
-        // For a moment the icon is displayed with a badge: a green check mark after a conversion,
-        // a red cross when there was no text to convert.
-        notifyIcon.Icon = converted ? convertedIcon : nothingToConvertIcon;
+        // For a moment the icon is displayed with a badge: a green check mark for plain text,
+        // a purple M for Markdown, a red cross when there was no text to convert.
+        notifyIcon.Icon = result switch
+        {
+            ConversionResult.PlainText => plainTextIcon,
+            ConversionResult.Markdown => markdownIcon,
+            _ => nothingToConvertIcon
+        };
         iconResetTimer.Stop();
         iconResetTimer.Start();
     }
@@ -84,7 +96,8 @@ internal sealed class TrayApp : IDisposable
         menu.Dispose();
         iconResetTimer.Dispose();
         idleIcon.Dispose();
-        convertedIcon.Dispose();
+        plainTextIcon.Dispose();
+        markdownIcon.Dispose();
         nothingToConvertIcon.Dispose();
     }
 }

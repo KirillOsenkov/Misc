@@ -5,8 +5,11 @@ namespace PlainText;
 
 internal enum Badge
 {
-    /// <summary>A green circle with a check mark: the clipboard was converted.</summary>
-    Converted,
+    /// <summary>A green circle with a check mark: the clipboard was converted to plain text.</summary>
+    PlainText,
+
+    /// <summary>A purple circle with the letter M: the clipboard was converted to Markdown.</summary>
+    Markdown,
 
     /// <summary>A red circle with a cross: the clipboard had no text to convert.</summary>
     NothingToConvert
@@ -44,7 +47,12 @@ internal static class TrayIcon
             graphics.FillEllipse(Brushes.Transparent, Rectangle.Inflate(circle, 1, 1));
             graphics.CompositingMode = CompositingMode.SourceOver;
 
-            Color color = badge == Badge.Converted ? Color.FromArgb(0x23, 0xA5, 0x4B) : Color.FromArgb(0xD6, 0x3B, 0x2F);
+            Color color = badge switch
+            {
+                Badge.PlainText => Color.FromArgb(0x23, 0xA5, 0x4B),
+                Badge.Markdown => Color.FromArgb(0x7E, 0x57, 0xC2),
+                _ => Color.FromArgb(0xD6, 0x3B, 0x2F)
+            };
             using (var brush = new SolidBrush(color))
             {
                 graphics.FillEllipse(brush, circle);
@@ -59,9 +67,13 @@ internal static class TrayIcon
 
             PointF At(float x, float y) => new(circle.Left + x * diameter, circle.Top + y * diameter);
 
-            if (badge == Badge.Converted)
+            if (badge == Badge.PlainText)
             {
                 graphics.DrawLines(pen, [At(0.27f, 0.52f), At(0.44f, 0.69f), At(0.74f, 0.33f)]);
+            }
+            else if (badge == Badge.Markdown)
+            {
+                graphics.DrawLines(pen, [At(0.28f, 0.69f), At(0.28f, 0.33f), At(0.5f, 0.56f), At(0.72f, 0.33f), At(0.72f, 0.69f)]);
             }
             else
             {
